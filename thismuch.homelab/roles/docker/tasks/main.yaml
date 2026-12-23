@@ -1,0 +1,85 @@
+---
+- name: Clean up other Docker installs
+  apt:
+    pkg:
+      - docker.io
+      - docker-compose
+      - docker-compose-v2
+      - docker-doc
+      - docker-buildx
+      - podman-docker
+    state: "absent"
+
+- name: Remove legacy Docker apt source and key
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/etc/apt/sources.list.d/download_docker_com_linux_{{ docker_apt_os }}.list"
+    - /etc/apt/trusted.gpg.d/docker.gpg
+
+- name: Add Docker APT repository
+  deb822_repository:
+    name: docker
+    types: deb
+    uris: "https://download.docker.com/linux/{{ docker_apt_os }}"
+    suites: "{{ apt_os_codename | default(ansible_distribution_release) }}"
+    components: stable
+    architectures: "{{ docker_apt_arch }}"
+    signed_by: "https://download.docker.com/linux/{{ docker_apt_os }}/gpg"
+    state: present
+
+- name: Install Docker
+  apt:
+    pkg:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+      - python3-requests
+    state: "latest"
+    update_cache: true
+
+- name: Add user to Docker group
+  user:
+    name: "{{ docker_compose_user }}"
+    groups: docker
+    append: true
+
+- name: Create Docker Compose directory
+  file:
+    path: "{{ docker_path_to_compose_dir }}"
+    state: directory
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0755"
+
+- name: Get compose user entry
+  getent:
+    database: passwd
+    key: "{{ docker_compose_user }}"
+  when: not proxmox_is_templating | default(false)
+
+- name: Get compose group entry
+  getent:
+    database: group
+    key: "{{ docker_compose_group }}"
+  when: not proxmox_is_templating | default(false)
+
+- name: Set compose uid/gid facts
+  set_fact:
+    docker_compose_uid: "{{ getent_passwd[docker_compose_user][1] }}"
+    docker_compose_gid: "{{ getent_group[docker_compose_group][1] }}"
+  when: not proxmox_is_templating | default(false)
+
+- name: Install Arcane Agent
+  include_tasks: arcane-agent.yaml
+  when: not proxmox_is_templating | default(false) and not inventory_hostname in groups.get('arcane-manager', [])
+
+- name: Install Arcane manager
+  include_tasks: arcane-manager.yaml
+  when: inventory_hostname in groups.get('arcane-manager', [])
+
+- name: Install Traefik
+  include_tasks: traefik.yaml

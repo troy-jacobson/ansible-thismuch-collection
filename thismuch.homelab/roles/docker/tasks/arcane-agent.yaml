@@ -1,0 +1,33 @@
+---
+- name: Create Arcane Agent directory
+  file:
+    path: "{{ docker_path_to_compose_dir }}/arcane"
+    state: directory
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0755"
+
+- name: Render Arcane Agent env file (placeholder; fill in on host)
+  template:
+    src: arcane-agent-env
+    dest: "{{ docker_path_to_compose_dir }}/arcane/arcane.env"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0600"
+    force: false  # never overwrite a manually populated file
+
+- name: Render Arcane Agent compose file
+  template:
+    src: arcane-agent-docker-compose.yaml
+    dest: "{{ docker_path_to_compose_dir }}/arcane/compose.yaml"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0644"
+  register: arcane_agent_compose
+
+- name: Start Arcane Agent
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_path_to_compose_dir }}/arcane"
+    state: present
+    pull: always
+    recreate: "{{ 'always' if arcane_agent_compose.changed else 'auto' }}"

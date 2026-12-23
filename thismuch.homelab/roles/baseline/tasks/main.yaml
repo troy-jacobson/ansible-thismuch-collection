@@ -1,0 +1,16 @@
+---
+- name: Install packages
+  apt:
+    pkg:
+      - sudo
+      - gnupg
+      - curl
+      - nfs-common
+      - python3-debian
+    state: "latest"
+    update_cache: true
+
+- name: Create opt directory
+  file:
+    state: directory
+    path: "/opt"

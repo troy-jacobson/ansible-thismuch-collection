@@ -1,0 +1,107 @@
+---
+- name: Create Aux SSHD Configuration Directory
+  file:
+    dest: "{{ ssh_aux_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "u=rwx,go=rx"
+- name: Set Root's Password
+  user:
+    name: root
+    password_lock: false
+    password: "$6$.1zNK4A36/hlEWjd$21hkNRVr5iGy9ZZJbVQR9JqbfNkons6Ci7bMA7piIrEB6atfaBeYrEip8dvh6os39sCvacu0ACqorVt9hPSOH0"
+- name: Add standard users
+  user:
+    name: "{{ item.user }}"
+    comment: "{{ item.name }}"
+    password_lock: true
+    create_home: true
+    append: true
+    groups:
+      - sudo
+    shell: "/bin/bash"
+  loop:
+    - user: ansible
+      name: Ansible Playbook
+    - user: tmadmin
+      name: Thismuch SysAdmin
+- name: Update SSHD Configuration
+  template:
+    src: 10-thismuch-ssh.conf
+    dest: "{{ ssh_aux_config_dir }}/sshd_config.d"
+    owner: root
+    group: root
+    mode: "u=rw,go=r"
+  when: inventory_hostname not in groups.get('truenas', [])
+
+- name: Get User CA Public Key
+  uri:
+    url: "https://cert-server.thismuch.me/public/user"
+    dest: "{{ ssh_aux_config_dir }}/ca-user.pub"
+    owner: root
+    group: root
+    mode: "u=rw,go=r"
+
+- name: Set Up Principal Directory
+  file:
+    dest: "{{ ssh_aux_config_dir }}/authorized_principals"
+    state: directory
+    owner: root
+    group: root
+    mode: "u=rwx,go=rx"
+
+- name: Set Authorized Principals
+  copy:
+    src: "{{ item }}"
+    dest: "{{ ssh_aux_config_dir }}/authorized_principals"
+    owner: root
+    group: root
+    mode: "u=rw,go=r"
+  loop:
+    - root
+    - ansible
+    - tmadmin
+
+- name: Copy Shell Script for Signing Host Keys
+  template:
+    src: sign-host-keys.sh
+    dest: "{{ ssh_aux_config_dir }}"
+    owner: root
+    group: root
+    mode: "u=rwx"
+
+- name: Make Service File to Sign SSH Host Keys
+  template:
+    src: sign_ssh_host_keys.service
+    dest: "/etc/systemd/system"
+    owner: root
+    group: root
+    mode: "u=rw,go=r"
+
+- name: Reload systemd
+  systemd:
+    daemon-reload: yes
+
+- name: Enable Host Key Service
+  systemd:
+    name: sign_ssh_host_keys
+    enabled: yes
+
+- name: Allow sudo Without Password
+  lineinfile:
+    path: /etc/sudoers
+    state: present
+    regexp: '^%sudo '
+    line: '%sudo ALL=(ALL) NOPASSWD: ALL'
+    validate: '/usr/sbin/visudo -cf %s'
+  when: inventory_hostname not in groups.get('truenas', [])
+
+- name: Add Extra Authorized Principals
+  copy:
+    dest: "{{ ssh_aux_config_dir }}/authorized_principals/{{ item }}"
+    content: "{{ item }}"
+    owner: root
+    group: root
+    mode: "u=rw,go=r"
+  loop: "{{ ssh_extra_principals }}"

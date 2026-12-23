@@ -1,0 +1,57 @@
+global:
+  checkNewVersion: true
+  sendAnonymousUsage: false
+
+# -- (Optional) Change Log Level and Format here...
+#     - loglevels [DEBUG, INFO, WARNING, ERROR, CRITICAL]
+#     - format [common, json, logfmt]
+log:
+ level: INFO
+ format: common
+ filePath: /var/log/traefik/traefik.log
+
+# -- (Optional) Enable Accesslog and change Format here...
+#     - format [common, json, logfmt]
+accesslog:
+  format: common
+  filePath: /var/log/traefik/access.log
+
+# -- (Optional) Enable API and Dashboard here, don't do in production
+api:
+  dashboard: true
+  insecure: false
+
+# -- Change EntryPoints here...
+entryPoints:
+  websecure:
+    address: :443
+    http:
+      tls:
+        certResolver: thismuch
+        domains:
+        - main: "thismuch.me"
+          sans: "*.thismuch.me"
+
+# -- Configure your CertificateResolver here...
+certificatesResolvers:
+  thismuch:
+    acme:
+      email: troy.d.jacobson@gmail.com
+      storage: /etc/traefik/certs/acme.json
+      #caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
+      dnsChallenge:
+        provider: duckdns
+        disablePropagationCheck: true
+        delayBeforeCheck: 90
+
+# -- (Optional) Disable TLS Cert verification check
+serversTransport:
+  insecureSkipVerify: false
+
+providers:
+  docker:
+    # -- (Optional) Enable this, if you want to expose all containers automatically
+    exposedByDefault: false
+  file:
+    directory: /etc/traefik/conf
+    watch: true

@@ -1,0 +1,22 @@
+# Arcane Docker Compose Configuration
+services:
+  arcane-agent:
+    image: ghcr.io/getarcaneapp/agent:{{ docker_arcane_version }}
+    container_name: arcane-agent
+    pid: host
+    env_file:
+      - ./arcane.env
+    environment:
+      - ARCANE_AGENT=true
+      - ARCANE_AGENT_TRANSPORT=auto
+      - "PUID={{ docker_compose_uid }}"
+      - "PGID={{ docker_compose_gid }}"
+      - "ARCANE_PROJECTS_DIRECTORY={{ docker_path_to_compose_dir }}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "{{ docker_path_to_compose_dir }}:{{ docker_path_to_compose_dir }}"
+      - arcane-data:/app/data
+      - /proc:/proc
+    restart: unless-stopped
+volumes:
+  arcane-data:

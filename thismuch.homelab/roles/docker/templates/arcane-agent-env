@@ -1,0 +1,3 @@
+# Bootstrap placeholder: replace with the real enrollment token on the host.
+# Ansible will not overwrite this file once it exists.
+ARCANE_AGENT_TOKEN=CHANGE_ME

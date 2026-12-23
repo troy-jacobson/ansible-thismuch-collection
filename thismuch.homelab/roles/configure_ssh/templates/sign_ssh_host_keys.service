@@ -1,0 +1,12 @@
+[Unit]
+Description=Sign SSH host keys with CA
+After=ssh.service
+ConditionFileIsExecutable=/usr/bin/ssh-keygen
+ 
+[Service]
+Type=oneshot
+ExecStart={{ ssh_aux_config_dir }}/sign-host-keys.sh
+
+ 
+[Install]
+WantedBy=multi-user.target

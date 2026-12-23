@@ -1,0 +1,76 @@
+---
+# One Traefik instance per Docker host, proxying that host's containers.
+# Authentication is Authentik domain-level forward auth (no per-host outpost).
+#
+# Bootstrap: Infisical/1Password are not used for the DuckDNS token yet. Either pass
+# `traefik_duckdns_token` (e.g. -e / Semaphore secret) or place
+# {{ docker_path_to_compose_dir }}/traefik/traefik.env (DUCKDNS_TOKEN=...) by hand.
+- name: Create Traefik directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0755"
+  loop:
+    - "{{ docker_traefik_dir }}"
+    - "{{ docker_traefik_dir }}/etc"
+    - "{{ docker_traefik_dir }}/etc/conf"
+    - "{{ docker_traefik_dir }}/etc/certs"
+    - "{{ docker_traefik_dir }}/logs"
+
+- name: Copy Traefik static configuration
+  copy:
+    src: traefik.conf.yaml
+    dest: "{{ docker_traefik_dir }}/etc/traefik.yaml"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0644"
+  register: traefik_static_config
+
+- name: Configure Authentik forward-auth middleware
+  template:
+    src: authentik-mid-auth.yaml
+    dest: "{{ docker_traefik_dir }}/etc/conf/authentik-mid-auth.yaml"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0644"
+
+- name: Check for existing Traefik env file
+  stat:
+    path: "{{ docker_traefik_dir }}/traefik.env"
+  register: traefik_env_stat
+
+- name: Require a DuckDNS token (variable or pre-placed env file)
+  assert:
+    that: docker_traefik_duckdns_token | length > 0 or traefik_env_stat.stat.exists
+    fail_msg: >-
+      Set traefik_duckdns_token or create {{ docker_traefik_dir }}/traefik.env
+      containing DUCKDNS_TOKEN=... on the host.
+
+- name: Render Traefik env file
+  template:
+    src: traefik-docker-env
+    dest: "{{ docker_traefik_dir }}/traefik.env"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0600"
+  when: docker_traefik_duckdns_token | length > 0
+  no_log: true
+  register: traefik_env
+
+- name: Render Traefik compose file
+  template:
+    src: traefik-docker-compose.yaml
+    dest: "{{ docker_traefik_dir }}/compose.yaml"
+    owner: "{{ docker_compose_user }}"
+    group: "{{ docker_compose_group }}"
+    mode: "0644"
+  register: traefik_compose
+
+- name: Start Traefik
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_traefik_dir }}"
+    state: present
+    pull: missing
+    recreate: "{{ 'always' if (traefik_compose.changed or traefik_static_config.changed or (traefik_env.changed | default(false))) else 'auto' }}"

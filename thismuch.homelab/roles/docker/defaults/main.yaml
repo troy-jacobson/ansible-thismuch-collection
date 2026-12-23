@@ -1,0 +1,27 @@
+---
+# Where compose projects live and who owns them. Inventories may override these.
+docker_path_to_compose_dir: "/opt/docker"
+docker_compose_user: "tmadmin"
+docker_compose_group: "tmadmin"
+docker_arcane_manager_url: "https://arcane.thismuch.me"
+docker_apt_os: "debian"
+docker_apt_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+  armv7l: armhf
+docker_apt_arch: "{{ docker_apt_arch_map[ansible_facts['architecture']] }}"
+# Infisical (project_id is the project's UUID; env_slug is the short slug, e.g. "dev")
+infisical_project_id: "48e7c96d-c781-46b3-9919-33e70376b190"
+infisical_env_slug: "dev"
+docker_arcane_secret_path: "/"
+# Arcane (manager and agent are released together; keep versions in step)
+docker_arcane_version: "v3.3.1"
+
+# Traefik (one instance per Docker host)
+traefik_version: "3.8"
+docker_traefik_dir: "{{ docker_path_to_compose_dir }}/traefik"
+docker_traefik_frontend_network: "traefik-frontend"
+# Central Authentik server used for domain-level forward auth
+docker_traefik_authentik_url: "https://authentik.thismuch.me"
+# Bootstrap: supply at run time, or pre-place traefik.env on the host
+docker_traefik_duckdns_token: "{{ traefik_duckdns_token | default('') }}"

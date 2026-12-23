@@ -1,0 +1,36 @@
+# Arcane Manager Docker Compose Configuration
+networks:
+  frontend:
+    name: "{{ docker_traefik_frontend_network }}"
+    external: true
+
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:{{ docker_arcane_version }}
+    container_name: arcane
+    networks:
+      - frontend
+    ports:
+      - "3552:3552"  # agents connect directly to the manager API
+    env_file:
+      - ./arcane.env
+    environment:
+      - "ARCANE_APP_URL=https://{{ arcane_public_hostname }}"
+      - "PUID={{ docker_compose_uid }}"
+      - "PGID={{ docker_compose_gid }}"
+      - "ARCANE_PROJECTS_DIRECTORY={{ docker_path_to_compose_dir }}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "{{ docker_path_to_compose_dir }}:{{ docker_path_to_compose_dir }}"
+      - arcane-data:/app/data
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "{{ docker_traefik_frontend_network }}"
+      traefik.http.routers.arcane.entrypoints: "websecure"
+      traefik.http.routers.arcane.rule: "Host(`{{ arcane_public_hostname }}`)"
+      traefik.http.routers.arcane.service: "arcane"
+      traefik.http.services.arcane.loadbalancer.server.port: "3552"
+    restart: unless-stopped
+
+volumes:
+  arcane-data:

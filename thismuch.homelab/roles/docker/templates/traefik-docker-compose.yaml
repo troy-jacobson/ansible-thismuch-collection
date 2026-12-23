@@ -1,0 +1,29 @@
+networks:
+  frontend:
+    name: "{{ docker_traefik_frontend_network }}"
+
+services:
+  traefik:
+    image: "traefik:{{ traefik_version }}"
+    container_name: traefik
+    restart: always
+    env_file:
+      - ./traefik.env
+    networks:
+      - frontend
+    ports:
+      - "443:443"
+      # Uncomment for bootstrap or recovery (also set api.insecure: true)
+      # - "8080:8080"
+    volumes:
+      - ./etc:/etc/traefik
+      - ./logs:/var/log/traefik
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+{% if traefik_public_hostname is defined %}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.traefik.entrypoints: "websecure"
+      traefik.http.routers.traefik.rule: "Host(`{{ traefik_public_hostname }}`)"
+      traefik.http.routers.traefik.service: "api@internal"
+      traefik.http.routers.traefik.middlewares: "authentik-auth@file"
+{% endif %}
