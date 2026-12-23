@@ -83,3 +83,4 @@
 
 - name: Install Traefik
   include_tasks: traefik.yaml
+  when: not proxmox_is_templating | default(false)
