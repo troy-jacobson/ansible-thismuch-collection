@@ -13,7 +13,7 @@ Shared roles used by `ansible-thismuch` and `proxmox-images`.
 ```yaml
 # requirements.yml
 collections:
-  - name: git+https://github.com/troy-jacobson/ansible-thismuch-collection.git#/thismuch.homelab/
+  - name: git+ssh://git@github.com/troy-jacobson/ansible-thismuch-collection.git#/thismuch.homelab/
     type: git
     version: main
 ```

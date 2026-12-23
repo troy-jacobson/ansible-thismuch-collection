@@ -13,6 +13,7 @@ tags:
   - docker
   - ssh
 dependencies:
+  infisical.vault: ">=1.2.0"
   community.docker: ">=3.0.0"
 build_ignore:
   - "*.tar.gz"

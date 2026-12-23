@@ -23,5 +23,7 @@ docker_traefik_dir: "{{ docker_path_to_compose_dir }}/traefik"
 docker_traefik_frontend_network: "traefik-frontend"
 # Central Authentik server used for domain-level forward auth
 docker_traefik_authentik_url: "https://authentik.thismuch.me"
-# Bootstrap: supply at run time, or pre-place traefik.env on the host
+# DuckDNS token: read from Infisical; set traefik_duckdns_token to override
+docker_traefik_duckdns_secret_path: "/Shared/acme"
+docker_traefik_duckdns_secret_name: "DUCK_DNS_TOKEN"
 docker_traefik_duckdns_token: "{{ traefik_duckdns_token | default('') }}"

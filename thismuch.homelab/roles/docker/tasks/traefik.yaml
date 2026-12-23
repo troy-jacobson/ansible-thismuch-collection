@@ -2,9 +2,10 @@
 # One Traefik instance per Docker host, proxying that host's containers.
 # Authentication is Authentik domain-level forward auth (no per-host outpost).
 #
-# Bootstrap: Infisical/1Password are not used for the DuckDNS token yet. Either pass
-# `traefik_duckdns_token` (e.g. -e / Semaphore secret) or place
-# {{ docker_path_to_compose_dir }}/traefik/traefik.env (DUCKDNS_TOKEN=...) by hand.
+# The DuckDNS token comes from Infisical (docker_traefik_duckdns_secret_path /
+# docker_traefik_duckdns_secret_name, default /Shared/acme/DUCK_DNS_TOKEN). Setting
+# `traefik_duckdns_token` (-e / Semaphore secret) overrides it. Infisical auth is
+# taken from the controller's INFISICAL_* environment variables.
 - name: Create Traefik directories
   file:
     path: "{{ item }}"
@@ -36,17 +37,44 @@
     group: "{{ docker_compose_group }}"
     mode: "0644"
 
-- name: Check for existing Traefik env file
-  stat:
-    path: "{{ docker_traefik_dir }}/traefik.env"
-  register: traefik_env_stat
+- name: Read the DuckDNS token from Infisical
+  when: docker_traefik_duckdns_token | length == 0
+  run_once: true
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  block:
+    - name: Log in to Infisical
+      infisical.vault.login:
+        url: "{{ lookup('ansible.builtin.env', 'INFISICAL_URL') | default(omit, true) }}"
+        auth_method: "{{ lookup('ansible.builtin.env', 'INFISICAL_AUTH_METHOD') | default(omit, true) }}"
+        universal_auth_client_id: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_ID') | default(omit, true) }}"
+        universal_auth_client_secret: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET') | default(omit, true) }}"
+      register: traefik_infisical_login
+      no_log: true
+    - name: Read the DuckDNS secret
+      infisical.vault.read_secrets:
+        login_data: "{{ traefik_infisical_login.login_data }}"
+        project_id: "{{ infisical_project_id }}"
+        env_slug: "{{ infisical_env_slug }}"
+        path: "{{ docker_traefik_duckdns_secret_path }}"
+        as_dict: true
+      register: traefik_duckdns_secrets
+      no_log: true
+    - name: Remember the DuckDNS token
+      ansible.builtin.set_fact:
+        docker_traefik_duckdns_token_infisical: "{{ traefik_duckdns_secrets.secrets.get(docker_traefik_duckdns_secret_name, '') }}"
+      no_log: true
 
-- name: Require a DuckDNS token (variable or pre-placed env file)
+- name: Require a DuckDNS token
   assert:
-    that: docker_traefik_duckdns_token | length > 0 or traefik_env_stat.stat.exists
+    that: docker_traefik_duckdns_token_resolved | length > 0
     fail_msg: >-
-      Set traefik_duckdns_token or create {{ docker_traefik_dir }}/traefik.env
-      containing DUCKDNS_TOKEN=... on the host.
+      No DuckDNS token: {{ docker_traefik_duckdns_secret_path }}/{{ docker_traefik_duckdns_secret_name }}
+      is missing in Infisical (or the INFISICAL_* variables are unset), and traefik_duckdns_token is empty.
+  vars:
+    docker_traefik_duckdns_token_resolved: "{{ docker_traefik_duckdns_token or (docker_traefik_duckdns_token_infisical | default('')) }}"
 
 - name: Render Traefik env file
   template:
@@ -55,7 +83,6 @@
     owner: "{{ docker_compose_user }}"
     group: "{{ docker_compose_group }}"
     mode: "0600"
-  when: docker_traefik_duckdns_token | length > 0
   no_log: true
   register: traefik_env
 

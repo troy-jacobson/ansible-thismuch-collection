@@ -1,1 +1,1 @@
-DUCKDNS_TOKEN={{ docker_traefik_duckdns_token }}
+DUCKDNS_TOKEN={{ docker_traefik_duckdns_token or docker_traefik_duckdns_token_infisical }}
