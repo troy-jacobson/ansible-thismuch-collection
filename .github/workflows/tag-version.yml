@@ -1,0 +1,54 @@
+name: Tag collection version
+
+# Creates a git tag matching the version in thismuch.homelab/galaxy.yml so other
+# requirements.yml files can pin it, e.g.:
+#   - name: git+ssh://git@github.com/troy-jacobson/ansible-thismuch-collection.git#/thismuch.homelab/
+#     type: git
+#     version: 0.1.1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - thismuch.homelab/galaxy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version from galaxy.yml
+        id: version
+        run: |
+          version=$(sed -nE 's/^version:[[:space:]]*["'"'"']?([^"'"'"'[:space:]#]+)["'"'"']?[[:space:]]*(#.*)?$/\1/p' thismuch.homelab/galaxy.yml | head -n1)
+          if [ -z "$version" ]; then
+            echo "::error::Could not read version from thismuch.homelab/galaxy.yml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Create tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            existing=$(git rev-list -n1 "$VERSION")
+            if [ "$existing" = "$GITHUB_SHA" ]; then
+              echo "Tag $VERSION already points at this commit."
+            else
+              echo "::warning::Tag $VERSION already exists at $existing; not moving it. Bump the version in galaxy.yml to release a new tag."
+            fi
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "Release $VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$VERSION"
