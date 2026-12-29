@@ -12,8 +12,13 @@ tags:
   - homelab
   - docker
   - ssh
-dependencies:
-  infisical.vault: ">=1.2.0"
-  community.docker: ">=3.0.0"
+# Dependencies disabled while Galaxy is offline (Dec 2026): ansible-galaxy would
+# resolve them against Galaxy, and Infisical's git galaxy.yml reports 1.0.0 even
+# at tag 1.2.3. infisical.vault is installed via requirements.yml (git) and
+# community.docker ships with the Semaphore image. Restore when Galaxy is back.
+# dependencies:
+#   infisical.vault: ">=1.2.0"
+#   community.docker: ">=3.0.0"
+dependencies: {}
 build_ignore:
   - "*.tar.gz"
