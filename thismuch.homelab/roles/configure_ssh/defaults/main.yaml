@@ -1,3 +1,8 @@
 ---
 ssh_extra_principals: []
 ssh_aux_config_dir: "/etc/ssh"
+# Host-key signing token: read from Infisical (controller's INFISICAL_* env vars);
+# set ssh_sign_host_keys_token (-e / Semaphore secret) to override.
+ssh_sign_host_keys_secret_path: "/shared/ssh/ssh-sign-host-keys"
+ssh_sign_host_keys_secret_name: "SSH_SIGN_HOST_KEYS_TOKEN"
+ssh_sign_host_keys_token: ""

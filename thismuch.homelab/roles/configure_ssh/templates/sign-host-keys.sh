@@ -2,7 +2,7 @@
 
 HOST_KEYS=/etc/ssh/ssh_host_*_key
 HOST_SIGN_USER=ssh-sign-host-keys
-HOST_SIGN_TOKEN=qHwrFUmadInnwDi0lEpiGoNOukT2fX6jnaZEjdr1SfAQipcbOWBZ5sadfqx0
+HOST_SIGN_TOKEN="{{ ssh_sign_host_keys_token_resolved }}"
 
 for kf in $HOST_KEYS; do
   if ! [[ -f $kf-cert.pub ]] || [[ $kf -nt $kf-cert.pub ]]; then

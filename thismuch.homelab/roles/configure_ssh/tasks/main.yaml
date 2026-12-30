@@ -63,6 +63,46 @@
     - ansible
     - tmadmin
 
+- name: Read the host-key signing token from Infisical
+  when: ssh_sign_host_keys_token | length == 0
+  run_once: true
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  block:
+    - name: Log in to Infisical
+      infisical.vault.login:
+        url: "{{ lookup('ansible.builtin.env', 'INFISICAL_URL') | default(omit, true) }}"
+        auth_method: "{{ lookup('ansible.builtin.env', 'INFISICAL_AUTH_METHOD') | default(omit, true) }}"
+        universal_auth_client_id: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_ID') | default(omit, true) }}"
+        universal_auth_client_secret: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET') | default(omit, true) }}"
+      register: ssh_sign_infisical_login
+      no_log: true
+    - name: Read the signing token secret
+      infisical.vault.read_secrets:
+        login_data: "{{ ssh_sign_infisical_login.login_data }}"
+        project_id: "{{ infisical_project_id }}"
+        env_slug: "{{ infisical_env_slug }}"
+        path: "{{ ssh_sign_host_keys_secret_path }}"
+        as_dict: true
+      register: ssh_sign_secrets
+      no_log: true
+    - name: Remember the signing token
+      ansible.builtin.set_fact:
+        ssh_sign_host_keys_token_infisical: "{{ ssh_sign_secrets.secrets.get(ssh_sign_host_keys_secret_name, '') }}"
+      no_log: true
+
+- name: Require a host-key signing token
+  assert:
+    that: ssh_sign_host_keys_token_resolved | length > 0
+    fail_msg: >-
+      No host-key signing token: {{ ssh_sign_host_keys_secret_path }}/{{ ssh_sign_host_keys_secret_name }}
+      is missing in Infisical (or the INFISICAL_* variables are unset), and ssh_sign_host_keys_token is empty.
+    quiet: true
+  vars:
+    ssh_sign_host_keys_token_resolved: "{{ ssh_sign_host_keys_token or (ssh_sign_host_keys_token_infisical | default('')) }}"
+
 - name: Copy Shell Script for Signing Host Keys
   template:
     src: sign-host-keys.sh
@@ -70,6 +110,9 @@
     owner: root
     group: root
     mode: "u=rwx"
+  vars:
+    ssh_sign_host_keys_token_resolved: "{{ ssh_sign_host_keys_token or (ssh_sign_host_keys_token_infisical | default('')) }}"
+  no_log: true
 
 - name: Make Service File to Sign SSH Host Keys
   template:
