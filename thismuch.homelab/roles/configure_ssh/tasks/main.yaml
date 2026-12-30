@@ -88,13 +88,20 @@
     name: sign_ssh_host_keys
     enabled: yes
 
-- name: Allow sudo Without Password
-  lineinfile:
-    path: /etc/sudoers
+- name: Ensure sudo is installed
+  apt:
+    name: sudo
     state: present
-    regexp: '^%sudo '
-    line: '%sudo ALL=(ALL) NOPASSWD: ALL'
-    validate: '/usr/sbin/visudo -cf %s'
+  when: inventory_hostname not in groups.get('truenas', [])
+
+- name: Allow sudo Without Password
+  copy:
+    dest: /etc/sudoers.d/90-thismuch-nopasswd
+    content: "%sudo ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
   when: inventory_hostname not in groups.get('truenas', [])
 
 - name: Add Extra Authorized Principals
