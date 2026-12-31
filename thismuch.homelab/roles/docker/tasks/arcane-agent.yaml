@@ -7,14 +7,53 @@
     group: "{{ docker_compose_group }}"
     mode: "0755"
 
-- name: Render Arcane Agent env file (placeholder; fill in on host)
+- name: Read Arcane agent registration token from Infisical
+  when: arcane_agent_token | default('') | length == 0
+  run_once: true
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  block:
+    - name: Log in to Infisical
+      infisical.vault.login:
+        url: "{{ lookup('ansible.builtin.env', 'INFISICAL_URL') | default(omit, true) }}"
+        auth_method: "{{ lookup('ansible.builtin.env', 'INFISICAL_AUTH_METHOD') | default(omit, true) }}"
+        universal_auth_client_id: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_ID') | default(omit, true) }}"
+        universal_auth_client_secret: "{{ lookup('ansible.builtin.env', 'INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET') | default(omit, true) }}"
+      register: arcane_agent_infisical_login
+      no_log: true
+    - name: Read the agent registration token secret
+      infisical.vault.read_secrets:
+        login_data: "{{ arcane_agent_infisical_login.login_data }}"
+        project_id: "{{ infisical_project_id }}"
+        env_slug: "{{ infisical_env_slug }}"
+        path: "/shared/arcane/agent-registration-token"
+        as_dict: true
+      register: arcane_agent_secrets
+      no_log: true
+    - name: Remember the agent registration token
+      ansible.builtin.set_fact:
+        arcane_agent_token_infisical: "{{ arcane_agent_secrets.secrets.get('ARCANE_AGENT_TOKEN', '') }}"
+      no_log: true
+
+- name: Require an Arcane agent registration token
+  assert:
+    that: arcane_agent_token_resolved | length > 0
+    fail_msg: >-
+      No Arcane agent registration token: /shared/arcane/agent-registration-token/ARCANE_AGENT_TOKEN
+      is missing in Infisical (or the INFISICAL_* variables are unset), and arcane_agent_token is empty.
+  vars:
+    arcane_agent_token_resolved: "{{ arcane_agent_token | default('') or (arcane_agent_token_infisical | default('')) }}"
+
+- name: Render Arcane Agent env file
   template:
     src: arcane-agent-env
     dest: "{{ docker_path_to_compose_dir }}/arcane/arcane.env"
     owner: "{{ docker_compose_user }}"
     group: "{{ docker_compose_group }}"
     mode: "0600"
-    force: false  # never overwrite a manually populated file
+  no_log: true
 
 - name: Render Arcane Agent compose file
   template:
